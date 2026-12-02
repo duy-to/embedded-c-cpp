@@ -3,6 +3,9 @@
   - A 10k pot on GPIO34 pretends to be a 1S LiPo: ADC 0..4095 -> 3.00..4.20 V.
   - LDO output = battery - 0.20 V dropout (AP2112-3.3), clamped at 3.30 V.
   - Status: >= 3.25 V OK, 3.00..3.25 V DROPOUT, < 3.00 V LOW (ESP32 may reset).
+  - Hysteresis (0.03 V) so ADC noise at a threshold does not flip the status:
+    OK->DROPOUT < 3.25, DROPOUT->OK >= 3.28, DROPOUT->LOW < 3.00, LOW->DROPOUT >= 3.03.
+  - Hardware: 100 uF capacitor GPIO34 -> GND filters ADC noise.
   - OLED (SSD1306, 0x3C) redraws every 200 ms: battery V, LDO out, status, battery bar.
   - Serial prints only when the status changes, e.g. "OK -> DROPOUT at 3.44V".
   - Stops with an error if the OLED does not answer on I2C. No delay().
@@ -64,12 +67,24 @@ float calcLdoOutput(float batteryV) {
 }
 
 void ldoStatus(float ldoOutV, Status* statusPtr) {
-  if (ldoOutV >= 3.25) {
-    *statusPtr = STATUS_OK;
-  } else if (3.00 <= ldoOutV) {
-    *statusPtr = STATUS_DROP_OUT;
-  } else {
-    *statusPtr = STATUS_LOW;
+  switch (*statusPtr) {
+    case STATUS_OK:
+      if (ldoOutV < 3.25) {
+        *statusPtr = STATUS_DROP_OUT;
+      }
+      break;
+    case STATUS_DROP_OUT:
+      if (ldoOutV >= 3.28) {
+        *statusPtr = STATUS_OK;
+      } else if (ldoOutV < 3.00) {
+        *statusPtr = STATUS_LOW;
+      }
+      break;
+    case STATUS_LOW:
+      if (ldoOutV >= 3.03) {
+        *statusPtr = STATUS_DROP_OUT;
+      }
+      break;
   }
 }
 
