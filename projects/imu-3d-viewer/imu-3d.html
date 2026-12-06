@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IMU 3D viewer</title>
+<style>
+  body { margin: 0; background: #14181c; color: #e6e6e6; font-family: system-ui, sans-serif; overflow: hidden; }
+  #bar { position: absolute; top: 0; left: 0; right: 0; padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: rgba(20,24,28,.85); z-index: 2; }
+  button { background: #12a1a8; color: #fff; border: 0; border-radius: 6px; padding: 7px 14px; font-size: 14px; cursor: pointer; }
+  button.ghost { background: #2a3138; }
+  #nums { font: 600 18px ui-monospace, monospace; margin-left: auto; }
+  #status { font-size: 13px; opacity: .8; }
+  label { font-size: 13px; }
+  #view { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="connect">Connect</button>
+  <button id="demo" class="ghost">Demo</button>
+  <label><input type="checkbox" id="invRoll"> invert roll</label>
+  <label><input type="checkbox" id="invPitch"> invert pitch</label>
+  <label><input type="checkbox" id="showAxes" checked> axes</label>
+  <span id="status">Not connected. Close Arduino Serial Monitor/Plotter first.</span>
+  <span id="nums">roll 0.0° · pitch 0.0°</span>
+</div>
+<div id="view"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+
+// ---------- 3D scene ----------
+const view = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+view.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14181c);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+camera.position.set(0, 5.5, 8);   // above and behind the board, looking at it
+camera.lookAt(0, 0.6, 0);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(4, 8, 6);
+scene.add(sun);
+scene.add(new THREE.GridHelper(12, 12, 0x3a444d, 0x262d33));
+
+// Board = GY-521 module (21 x 16 mm, 1 unit = 5 mm).
+// IMU X arrow = drone nose = away from you (-Z in three.js), IMU Y = to the left (-X), IMU Z = up.
+// Checked on Duy's board 2026-12-06: tilting toward the pin header = nose down,
+// so the header edge is the FRONT (+X). Seen from behind: INT on the left ... VCC on the right.
+const board = new THREE.Group();
+const BW = 4.2, BD = 3.2, BT = 0.16;                 // width along the header (21 mm), depth (16 mm), thickness
+const PIN_NAMES = ["INT", "AD0", "XCL", "XDA", "SDA", "SCL", "GND", "VCC"];  // left -> right
+const PITCH = 0.508;                                 // 2.54 mm header pitch
+const HEADER_Z = -1.25;                              // front edge
+const pinX = i => -1.778 + i * PITCH;
+const HOLES = [[-1.65, 1.15], [1.65, 1.15]];         // mounting holes, back corners
+
+// Top face texture: blue solder mask + white silkscreen
+function makeTopTexture() {
+  const S = 200;                                     // pixels per unit
+  const c = document.createElement("canvas");
+  c.width = BW * S; c.height = BD * S;
+  const g = c.getContext("2d");
+  const px = x => (x + BW / 2) * S, pz = z => (z + BD / 2) * S;   // canvas top = nose
+  g.fillStyle = "#1b5fa6"; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = "#f2f2f2"; g.fillStyle = "#f2f2f2"; g.lineWidth = 6;
+  // header pads + labels (labels just behind the pads)
+  g.font = "bold 30px Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+  PIN_NAMES.forEach((name, i) => {
+    g.fillStyle = "#d9b04a"; g.beginPath(); g.arc(px(pinX(i)), pz(HEADER_Z), 38, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = "#14181c"; g.beginPath(); g.arc(px(pinX(i)), pz(HEADER_Z), 16, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = "#f2f2f2"; g.fillText(name, px(pinX(i)), pz(HEADER_Z) + 62);
+  });
+  // mounting holes
+  HOLES.forEach(([x, z]) => {
+    g.fillStyle = "#d9b04a"; g.beginPath(); g.arc(px(x), pz(z), 62, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = "#14181c"; g.beginPath(); g.arc(px(x), pz(z), 36, 0, 2 * Math.PI); g.fill();
+  });
+  // axis drawing (as your code sees it): +X toward the header (nose), +Y left
+  const ox = px(-1.0), oz = pz(0.75), L = 150;
+  g.strokeStyle = "#f2f2f2"; g.fillStyle = "#f2f2f2"; g.lineWidth = 8;
+  g.beginPath(); g.moveTo(ox, oz); g.lineTo(ox, oz - L); g.stroke();
+  g.beginPath(); g.moveTo(ox, oz - L - 30); g.lineTo(ox - 20, oz - L); g.lineTo(ox + 20, oz - L); g.fill();
+  g.beginPath(); g.moveTo(ox, oz); g.lineTo(ox - L, oz); g.stroke();
+  g.beginPath(); g.moveTo(ox - L - 30, oz); g.lineTo(ox - L, oz - 20); g.lineTo(ox - L, oz + 20); g.fill();
+  g.font = "bold 44px Arial"; g.textAlign = "center";
+  g.fillText("+X", ox + 50, oz - L + 10);
+  g.fillText("+Y", ox - L + 20, oz + 45);
+  g.beginPath(); g.arc(ox, oz, 14, 0, 2 * Math.PI); g.fill();   // Z out of the board
+  // board name
+  g.font = "bold 56px Arial"; g.fillText("GY-521", px(0), pz(1.3));
+  // outline around the chip
+  g.lineWidth = 4; g.strokeRect(px(-0.5), pz(-0.4), 1.0 * S, 1.0 * S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+const edgeMat = new THREE.MeshStandardMaterial({ color: 0x174f8a });
+const topMat = new THREE.MeshStandardMaterial({ map: makeTopTexture(), roughness: 0.6 });
+// BoxGeometry face order: +x, -x, +y (top), -y (bottom), +z, -z
+const pcb = new THREE.Mesh(new THREE.BoxGeometry(BW, BT, BD),
+                           [edgeMat, edgeMat, topMat, edgeMat, edgeMat, edgeMat]);
+board.add(pcb);
+
+function addBox(w, h, d, color, x, z, y = BT / 2 + h / 2) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+                           new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+  m.position.set(x, y, z);
+  board.add(m);
+  return m;
+}
+
+// MPU chip (4 x 4 mm QFN) + pin-1 dot
+addBox(0.8, 0.18, 0.8, 0x151515, 0, 0.1);
+const dot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), new THREE.MeshStandardMaterial({ color: 0x777777 }));
+dot.rotation.x = -Math.PI / 2; dot.position.set(-0.28, BT / 2 + 0.181, -0.18);
+board.add(dot);
+// 3.3 V LDO (SOT-23) near VCC, small caps (tan) and resistors (black), power LED
+addBox(0.6, 0.12, 0.32, 0x1c1c1c, 1.35, 0.2);
+[[1.0, 0.75], [1.5, 0.75], [0.75, -0.3], [-0.9, -0.3], [0.75, 0.5]].forEach(([x, z]) => addBox(0.1, 0.1, 0.2, 0xb8925a, x, z));
+[[-0.75, 0.2], [-1.3, 0.2], [-1.6, -0.3], [-1.2, -0.3]].forEach(([x, z]) => addBox(0.1, 0.08, 0.2, 0x202020, x, z));
+addBox(0.12, 0.1, 0.22, 0xf0f0f0, 1.6, -0.3);
+
+// Pin header soldered underneath: black plastic bar + gold pins going down into the breadboard
+addBox(8 * PITCH, 0.5, 0.5, 0x111111, 0, HEADER_Z, -BT / 2 - 0.25);
+const pinMat = new THREE.MeshStandardMaterial({ color: 0xd9b04a, metalness: 0.8, roughness: 0.3 });
+PIN_NAMES.forEach((_, i) => {
+  const pin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.5, 0.13), pinMat);
+  pin.position.set(pinX(i), -0.55, HEADER_Z);
+  board.add(pin);
+  const solder = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.06, 16), pinMat);
+  solder.position.set(pinX(i), BT / 2 + 0.03, HEADER_Z);
+  board.add(solder);
+});
+
+// Big axis arrows (toggle with the "axes" checkbox): red = X = nose, green = Y = left
+const axes = new THREE.Group();
+axes.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0.3, 0), 3.4, 0xff5050, 0.45, 0.28));
+axes.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0.3, 0), 2.6, 0x50d050, 0.4, 0.25));
+board.add(axes);
+document.getElementById("showAxes").onchange = e => { axes.visible = e.target.checked; };
+
+board.position.y = 0.8;   // lift above the grid so the pins don't poke through
+scene.add(board);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+resize();
+
+// ---------- angles ----------
+let roll = 0, pitch = 0, yaw = 0;   // degrees, from ESP32 (yaw optional)
+const nums = document.getElementById("nums");
+const invRoll = document.getElementById("invRoll");
+const invPitch = document.getElementById("invPitch");
+const DEG = Math.PI / 180;
+
+function applyAngles() {
+  const r = (invRoll.checked ? -roll : roll) * DEG;
+  const p = (invPitch.checked ? -pitch : pitch) * DEG;
+  // roll = turn around the nose axis (three.js Z), pitch = turn around the side axis (three.js X)
+  const y = yaw * DEG;   // yaw = turn around the vertical axis (three.js Y), +yaw = nose turns left
+  board.rotation.set(p, y, r, "YXZ");  // +roll = left side down, +pitch = nose up (your board's signs)
+  nums.textContent = `roll ${roll.toFixed(1)}° · pitch ${pitch.toFixed(1)}° · yaw ${yaw.toFixed(1)}°`;
+}
+
+function animate() {
+  applyAngles();
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+
+// Accepts Plotter lines like "accRoll:1.2,gyroRoll:3.4,roll:1.1,pitch:-2.0" (optional ",yaw:5.0") or plain "roll,pitch"
+function parseLine(line) {
+  const r = line.match(/(?:^|,)\s*roll:\s*(-?[\d.]+)/);
+  const p = line.match(/(?:^|,)\s*pitch:\s*(-?[\d.]+)/);
+  const y = line.match(/(?:^|,)\s*yaw:\s*(-?[\d.]+)/);
+  if (r && p) { roll = parseFloat(r[1]); pitch = parseFloat(p[1]); if (y) yaw = parseFloat(y[1]); return; }
+  const parts = line.split(",");
+  if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+    roll = parseFloat(parts[0]); pitch = parseFloat(parts[1]);
+  }
+}
+
+// ---------- Web Serial ----------
+const statusEl = document.getElementById("status");
+let demoTimer = null;
+
+document.getElementById("connect").onclick = async () => {
+  if (!("serial" in navigator)) { statusEl.textContent = "This browser has no Web Serial. Use Chrome or Edge."; return; }
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    statusEl.textContent = "Connected. Tilt the board!";
+    clearInterval(demoTimer);
+    const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      let i;
+      while ((i = buffer.indexOf("\n")) >= 0) {
+        parseLine(buffer.slice(0, i).trim());
+        buffer = buffer.slice(i + 1);
+      }
+    }
+  } catch (e) {
+    statusEl.textContent = "Error: " + e.message + " (is Serial Monitor still open?)";
+  }
+};
+
+document.getElementById("demo").onclick = () => {
+  clearInterval(demoTimer);
+  const t0 = performance.now();
+  demoTimer = setInterval(() => {
+    const t = (performance.now() - t0) / 1000;
+    roll = 30 * Math.sin(t);
+    pitch = 20 * Math.sin(t * 0.7);
+    yaw = 40 * Math.sin(t * 0.4);
+  }, 20);
+  statusEl.textContent = "Demo: fake angles (roll ±30°, pitch ±20°, yaw ±40°)";
+};
+</script>
+</body>
+</html>
