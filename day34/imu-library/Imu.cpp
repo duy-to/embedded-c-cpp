@@ -1,4 +1,4 @@
-// Imu.cpp: Duy's IMU code from tilt-angle (Day 33), split into a library with Claude (Day 34).
+// Imu.cpp: MPU6050/6500 over I2C, no library (Day 34, from tilt-angle / accel-calibrate Day 33).
 #include "Imu.h"
 #include <Wire.h>
 
@@ -16,11 +16,12 @@ static const int GYRO_FS_2000 = 3;  // value for GYRO_CONFIG bits 4-3
 static const float ACCEL_SCALE = 16384.0;  // counts per g (+-2 g)
 static const float GYRO_SCALE = 16.4;      // counts per deg/s (+-2000)
 static const int GYRO_CALIBRATION_SAMPLES = 200;
-static const int ACCEL_CALIBRATION_SAMPLES = 500;
+static const float ACCEL_CALIBRATION_SAMPLES = 500.0;  // float so the average is not integer division
+static const unsigned long PLACE_BOARD_DELAY_MS = 3000;
 
 // --- values the library remembers between calls (private) ---
 static int imuAddress = 0x68;  // set by imuBegin()
-static float accelXOffset = 0;  // g, set by imuSetAccelOffset()
+static float accelXOffset = 0;  // g, set by imuSetAccelOffset() or calibrateAccel()
 static float accelYOffset = 0;
 static float accelZOffset = 0;
 static int16_t gyroXOffset = 0;  // raw, set by calibrateGyro()
@@ -65,21 +66,6 @@ bool imuBegin(int address) {
   return true;
 }
 
-void imuMeasureAccelOffset(float* xOffset, float* yOffset, float* zOffset) {
-  // same method as accel-calibrate (Day 33): flat board should read 0, 0, +1 g
-  float sumX = 0, sumY = 0, sumZ = 0;
-  for (int i = 0; i < ACCEL_CALIBRATION_SAMPLES; i++) {
-    startRead(REG_ACCEL_XOUT_H, 6);
-    sumX += readInt16() / ACCEL_SCALE;  // g
-    sumY += readInt16() / ACCEL_SCALE;
-    sumZ += readInt16() / ACCEL_SCALE;
-    delay(5);  // spread samples over ~2.5 s (setup only)
-  }
-  *xOffset = sumX / ACCEL_CALIBRATION_SAMPLES;        // should be 0 g
-  *yOffset = sumY / ACCEL_CALIBRATION_SAMPLES;        // should be 0 g
-  *zOffset = sumZ / ACCEL_CALIBRATION_SAMPLES - 1.0;  // should be +1 g
-}
-
 void imuSetAccelOffset(float xOffset, float yOffset, float zOffset) {
   accelXOffset = xOffset;
   accelYOffset = yOffset;
@@ -118,4 +104,31 @@ bool readImu(ImuData* data) {
   data->gy = (gyroY - gyroYOffset) / GYRO_SCALE;
   data->gz = (gyroZ - gyroZOffset) / GYRO_SCALE;
   return true;
+}
+
+void runAccelCalibration() {
+  Serial.println("Place board FLAT and keep still...");
+  delay(PLACE_BOARD_DELAY_MS);
+  calibrateAccel();
+  Serial.println("Copy these 3 lines into your sketch, then call imuSetAccelOffset():");
+  Serial.printf("const float ACCEL_X_OFFSET = %.4f;\n", accelXOffset);
+  Serial.printf("const float ACCEL_Y_OFFSET = %.4f;\n", accelYOffset);
+  Serial.printf("const float ACCEL_Z_OFFSET = %.4f;\n", accelZOffset);
+}
+
+void calibrateAccel() {  // board lying FLAT: expected 0, 0, +1 g
+  int32_t sumX = 0, sumY = 0, sumZ = 0;
+  for (int i = 0; i < ACCEL_CALIBRATION_SAMPLES; i++) {
+    startRead(REG_ACCEL_XOUT_H, 6);
+    sumX += readInt16();
+    sumY += readInt16();
+    sumZ += readInt16();
+    delay(5);
+  }
+  float accelXAvg = sumX / ACCEL_CALIBRATION_SAMPLES;
+  accelXOffset = accelXAvg / ACCEL_SCALE;
+  float accelYAvg = sumY / ACCEL_CALIBRATION_SAMPLES;
+  accelYOffset = accelYAvg / ACCEL_SCALE;
+  float accelZAvg = sumZ / ACCEL_CALIBRATION_SAMPLES;
+  accelZOffset = (accelZAvg / ACCEL_SCALE) - 1.0;  // reading - (+1 g)
 }
