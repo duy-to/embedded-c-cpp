@@ -25,8 +25,8 @@ const int VIN_SENSE_PIN = 35;  // middle of the 10k + 10k divider on VIN
 const int DIVIDER_RATIO = 2;   // two equal resistors: pin sees VIN / 2
 
 uint32_t readOnceMv() {
-  uint32_t vinMv = analogReadMilliVolts(VIN_SENSE_PIN) * DIVIDER_RATIO;
-  return vinMv;
+  uint32_t pinMv = analogReadMilliVolts(VIN_SENSE_PIN);
+  return pinMv;
 }
 
 int readBatteryMv() {
@@ -34,23 +34,22 @@ int readBatteryMv() {
   for (int i = 0; i < AVERAGE_SAMPLES; i++) {
     sum += readOnceMv();
   }
-  int averageMv = sum / AVERAGE_SAMPLES;
+  int averageMv = (sum / AVERAGE_SAMPLES) * DIVIDER_RATIO;
   return averageMv;
 }
 
 int percentFromMv(const BatteryPoint* batteryCurvePtr, int averageMv) {
-  int percent = 0;
-  averageMv = constrain(averageMv, 3300, 4200);
+  // clamp only the copy used for the lookup, limits come from the table itself
+  averageMv = constrain(averageMv, batteryCurvePtr[0].mv, batteryCurvePtr[pointCount - 1].mv);
   for (int i = 0; i < pointCount - 1; i++) {
-    int lowerV = batteryCurvePtr[i].mv;
-    int higherV = batteryCurvePtr[i + 1].mv;
-    int lowerPercent = batteryCurvePtr[i].percentBat;
-    int higherPercent = batteryCurvePtr[i + 1].percentBat;
-    if (averageMv >= lowerV && averageMv <= higherV) {
-      percent = (((averageMv - lowerV) / (float)(higherV - lowerV)) * (higherPercent - lowerPercent)) + lowerPercent;
+    BatteryPoint low = batteryCurvePtr[i];
+    BatteryPoint high = batteryCurvePtr[i + 1];
+    if (averageMv <= high.mv) {
+      // multiply first, divide last: int maths stays correct
+      return low.percentBat + (averageMv - low.mv) * (high.percentBat - low.percentBat) / (high.mv - low.mv);
     }
   }
-  return percent;
+  return 100;  // never reached after constrain, keeps the compiler happy
 }
 
 void printPercentFromMv(int percent, int averageMv) {
@@ -62,10 +61,11 @@ void setup() {
 }
 
 void loop() {
-  if (millis() - lastPrintMs >= PRINT_BATTERY_INTERVAL_MS) {
+  unsigned long now = millis();
+  if (now - lastPrintMs >= PRINT_BATTERY_INTERVAL_MS) {
+    lastPrintMs = now;
     int mVBat = readBatteryMv();
     int percent = percentFromMv(batteryCurve, mVBat);
     printPercentFromMv(percent, mVBat);
-    lastPrintMs = millis();
   }
 }
