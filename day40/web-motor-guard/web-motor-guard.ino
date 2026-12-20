@@ -4,7 +4,7 @@
   What it does:
     Phone web page controls a motor (LED on GPIO32 for now) over WiFi.
     - Boots DISARMED: the motor stays at 0 until you press ARM.
-    - Slider (0..100 %) sets the target; the motor ramps toward it
+    - Slider (0..100 %) sets the target when released; the motor ramps toward it
       (up 1 % / 10 ms, down 3 % / 10 ms) so it never jumps.
     - STOP = disarm + motor 0 immediately (kill switch, no ramp).
     - WiFi lost = disarm (stays disarmed when WiFi comes back).
@@ -318,11 +318,14 @@ String buildPage() {
   // controls
   page += "<p><a href='/motor/arm' style='font-size:30px'>ARM</a></p>";
   page += "Motor Speed: <input type='range' min='0' max='100' value='" + String(targetPercent) + "' autocomplete='off'";
-  page += " oninput='this.nextElementSibling.textContent=this.value; fetch(`/motor/speed?percent=${this.value}`)'>";
+  // while dragging: only the number next to the slider changes (no request).
+  // on release: ONE request with the final value. The ramp makes the motor smooth anyway.
+  page += " oninput='this.nextElementSibling.textContent=this.value'";
+  page += " onchange='fetch(`/motor/speed?percent=${this.value}`)'>";
   page += " <span>" + String(targetPercent) + "</span> %";
   page += "<p><a href='/motor/stop' style='color:red;font-size:40px'>STOP</a></p>";
 
-  // every 1000 ms: ask /status for fresh text and put it into the status line (no page reload)
+  // every 1000 ms (don't go much faster: the ESP32 answers one request at a time): ask /status for fresh text and put it into the status line (no page reload)
   page += "<script>setInterval(() => fetch('/status').then(r => r.text())"
           ".then(t => document.getElementById('status').textContent = t), 1000);</script>";
   return page;
