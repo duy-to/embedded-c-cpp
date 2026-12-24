@@ -1,0 +1,8 @@
+# passwords
+secrets.h
+# KiCad junk (auto-generated)
+*.kicad_prl
+*-backups/
+.history/
+fp-info-cache
+~*.lck
