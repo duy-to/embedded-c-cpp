@@ -171,7 +171,28 @@ void updateTest(unsigned long now) {
   }
 }
 
+void printHelp() {
+  Serial.println("commands:");
+  Serial.println("  arm            enable motors (targets reset to 0)");
+  Serial.println("  stop           disarm, all motors to 0 now");
+  Serial.println("  status         show pin, target and current % of each motor");
+  Serial.println("  <motor> <0-30> set target %, e.g. fr 20");
+  Serial.println("  test           spin each motor in turn (15%, 1.5 s)");
+  Serial.println("  help           show this list");
+  Serial.print("motors:");
+  for (int i = 0; i < motorCount; i++) {
+    Serial.print(" ");
+    Serial.print(motors[i].name);
+  }
+  Serial.println();
+}
+
 void handleCommand(String command) {
+  if (command == "help") {
+    printHelp();
+    return;
+  }
+
   if (command == "arm") {
     armMotor();
     return;
@@ -217,16 +238,17 @@ void handleCommand(String command) {
     return;
   }
 
+  int spaceIndex = command.indexOf(' ');
+  if (spaceIndex == -1) {
+    Serial.println("unknown command, type help");
+    return;
+  }
+
   if (!isArmed) {
     Serial.println("[motor] ignored: disarmed");
     return;
   }
 
-  int spaceIndex = command.indexOf(' ');
-  if (spaceIndex == -1) {
-    Serial.println("need: <motor> <0-30>, e.g. fr 20");
-    return;
-  }
   String name = command.substring(0, spaceIndex);
   String valueText = command.substring(spaceIndex + 1);
   if (!isNumber(valueText)) {
@@ -257,7 +279,7 @@ void handleCommand(String command) {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("Commands: arm, stop, status, test, fl|fr|rr|rl|all <0-30>");
+  Serial.println("Type help for commands");
   for (int i = 0; i < motorCount; i++) {
     pinMode(motors[i].motorPin, OUTPUT);
   }
