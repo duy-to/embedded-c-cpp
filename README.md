@@ -62,6 +62,7 @@ One line per day. The full notes for each day are in [JOURNAL.md](JOURNAL.md).
 | 40 | Project: phone throttle with ARM/STOP, ramp, battery guard (parts with AI help) | [web-throttle](day40/web-throttle), [web-motor-guard](day40/web-motor-guard), [motor-block (KiCad)](hardware/motor-block) |
 | 41 | 4-motor Serial bench + motor order test | [motor-bench](day41/motor-bench), [motor-order-test](day41/motor-order-test) |
 | 42 | Git CLI: commit, push, branches, .gitignore | help command added to [motor-order-test](day41/motor-order-test) |
+| 43 | First STM32 project (Nucleo-F446RE): CubeMX + CubeIDE, non-blocking blink with HAL (built, not yet run on a board) | [nucleo-blink](day43/nucleo-blink) |
 
 ## Side projects
 
