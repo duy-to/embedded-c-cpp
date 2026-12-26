@@ -113,6 +113,14 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - Do the job first, then send the reply, so the page shows what really happened. Success sends the page (200, html), a refusal sends one plain line saying what is needed (400).
 - A web page is a snapshot: the ESP32 can only answer requests, so live numbers need the page to ask again (poll `/status` every second).
 
+## STM32 (CubeMX + CubeIDE + HAL)
+
+- CubeMX writes the project for me; my code goes only between `USER CODE BEGIN` and `USER CODE END`. Anything outside is deleted the next time I press Generate.
+- `HAL_GetTick()` is the STM32 `millis()`: the same `now - last >= interval` timer works unchanged. Use `uint32_t`, not `unsigned long` or `uint8_t` (a `uint8_t` only holds 0..255, so a time stored in it is cut short).
+- A pin on STM32 is a port and a number (PA5 = `GPIOA`, `GPIO_PIN_5`). `TogglePin` needs no bool, the chip already remembers what it last wrote.
+- Read a compiler error as `file:line:column: error: what`; "undeclared" plus "did you mean" is almost always a typo in a name.
+- `.gitignore` only stops new files. A file already added with `git add` stays until `git rm -r --cached <path>`. Ignore whatever the build makes again (`Debug/`).
+
 ## Hardware
 
 - A bigger capacitor in an RC filter means less ripple but a slower response (τ = R × C).
