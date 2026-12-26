@@ -6,3 +6,5 @@ secrets.h
 .history/
 fp-info-cache
 ~*.lck
+# STM32CubeIDE build output
+Debug/
