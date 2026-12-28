@@ -63,6 +63,7 @@ One line per day. The full notes for each day are in [JOURNAL.md](JOURNAL.md).
 | 41 | 4-motor Serial bench + motor order test | [motor-bench](day41/motor-bench), [motor-order-test](day41/motor-order-test) |
 | 42 | Git CLI: commit, push, branches, .gitignore | help command added to [motor-order-test](day41/motor-order-test) |
 | 43 | First STM32 project (Nucleo-F446RE): CubeMX + CubeIDE, non-blocking blink with HAL (built, not yet run on a board) | [nucleo-blink](day43/nucleo-blink) |
+| 44 | One pure-C button module (short/long press + debounce) unit-tested with fake time, then used unchanged on ESP32 and STM32 (rewritten myself after reading an AI version) | [is-prime](day44/is-prime), [button-events-test](day44/button-events-test), [led-picker](day44/led-picker), [nucleo-button](day44/nucleo-button) |
 
 ## Side projects
 

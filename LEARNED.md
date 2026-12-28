@@ -24,6 +24,8 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - Writing `String name = ...` inside a function creates a new local copy that hides the global one; drop the type to write the global.
 - `array[i++]` is not "the next element": it also moves `i` on. Use `array[i + 1]`.
 - A function that takes a plain `int` changes only its own copy; to change the caller's variable, return the new value and assign it (`x = step(x)`) or pass its address (`step(&x)`).
+- A function that returns a value needs a `return` on every path, including the last line; without it GCC stops with `-Werror=return-type`.
+- `uint16_t` only holds 0..65 535: a millisecond time stored in it wraps after 65 s. Times are `uint32_t`.
 
 ## Pointers, arrays and structs
 
@@ -50,6 +52,8 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - A repo that uses my own libraries must contain them too (`libraries/`), or nobody else can compile the sketches.
 - After renaming a function, search the whole file for the old name: every call site has to change too.
 - Keep sketches outside OneDrive: sync made the editor and the file on disk disagree.
+- Logic that never touches the hardware (takes `isDownNow` and `nowMs` as parameters) runs on any chip and can be tested with fake numbers. One file, many callers: a fix in one place fixes every board.
+- A `.c` file is compiled as C, the `.ino` as C++: the header needs `#ifdef __cplusplus extern "C" { ... }` or the linker can't find the functions.
 
 ## Timing without delay()
 
@@ -70,6 +74,8 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - A button needs **edge detection** (act only when it changes from released to pressed) and a short **debounce** delay.
 - A floating input pin reads random values; use `INPUT_PULLUP`.
 - Toggle on a button: flip the flag first (`isRefMode = !isRefMode`), then act on the new value. And always test the very first press after power-up.
+- A debounce gate must reset its timer on every raw change (`lastRawChangeMs = nowMs`); without that line every bounce is trusted and one press gives two SHORTs.
+- Never test a time with `==` (`now - start == 800`): the loop can step over that exact millisecond. Use `>=` plus a "sent already" phase so it fires once.
 
 ## State machines and control logic
 
@@ -83,6 +89,8 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - Keep "what the user wants" and "what is allowed" in two variables: cap a local `goal`, never overwrite `targetPercent`, so the motor returns to the user's value when the limit ends.
 - A ramp checks the direction before the step but must clamp after it; a step bigger than the remaining gap overshoots and the motor rocks around the goal forever.
 - With many motors, the timer runs once outside the `for` loop; wrap the whole old one-motor function in a `for` and the first motor resets the timer, so the other three never ramp.
+- Work that must run every loop (a blink timer) goes outside the event `if`s; inside `if (event == SHORT)` it only runs at the moment of the press.
+- A bool that is written but never read (`isLongSent`) is a bug waiting to happen: either something should check it, or it shouldn't exist.
 
 ## Sensors, ADC, I2C and the IMU
 
@@ -120,6 +128,9 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - A pin on STM32 is a port and a number (PA5 = `GPIOA`, `GPIO_PIN_5`). `TogglePin` needs no bool, the chip already remembers what it last wrote.
 - Read a compiler error as `file:line:column: error: what`; "undeclared" plus "did you mean" is almost always a typo in a name.
 - `.gitignore` only stops new files. A file already added with `git add` stays until `git rm -r --cached <path>`. Ignore whatever the build makes again (`Debug/`).
+- In `main.c`: `USER CODE BEGIN Includes` = `#include`, `PV` = globals, `BEGIN 2` = `setup()`, `BEGIN 3` (inside `while (1)`) = `loop()`. `.h` files go in `Core/Inc`, `.c` in `Core/Src`.
+- Arduino → HAL: `digitalRead(pin) == LOW` → `HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_RESET`; `HIGH/LOW` → `GPIO_PIN_SET/RESET`; `millis()` → `HAL_GetTick()`. Untick "Generate demonstration code" in CubeMX or its demo button code fights yours.
+- `git diff --no-index a b` compares any two files on disk; no output means identical.
 
 ## Hardware
 
@@ -128,3 +139,5 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - A MOSFET's Vgs(th) is only where it *starts* to conduct. To know if 3.3 V turns it fully on, look at the lowest Vgs listed next to Rds(on).
 - A regulator's dropout matters more than its output voltage: an LDO with 1.2 V dropout can't make 3.3 V from a 4.2 V battery.
 - Give each output pin one function that writes it (`showGreen()`); writing the same pin from two places (a handler and `loop()`) makes them fight. On the ESP32 don't mix `digitalWrite` and `analogWrite` on one pin.
+- A crystal sets the frequency by its cut, not by the voltage; its two load capacitors (a few pF, to GND, right next to the chip) let it start and trim it to the exact value: C = 2 × (CL − Cstray). They are not decoupling caps (100 nF on power pins).
+- A module (metal can) already contains the crystal and flash; only a bare chip needs a crystal block on the PCB.
