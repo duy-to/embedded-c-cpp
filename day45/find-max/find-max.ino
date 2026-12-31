@@ -8,6 +8,7 @@ const int negativeCount = sizeof(negativeNums) / sizeof(negativeNums[0]);
 const int singleCount   = sizeof(singleNum) / sizeof(singleNum[0]);
 const int repeatedCount = sizeof(repeatedNums) / sizeof(repeatedNums[0]);
 
+// Returns the largest value in a[0..count-1]. count must be >= 1.
 int findMax(const int a[], int count) {
   int largestNum = a[0];
   for (int i = 1; i < count; i++) {
