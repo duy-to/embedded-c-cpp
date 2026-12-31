@@ -1,1 +1,3 @@
 **/Drivers/** linguist-vendored
+**/Core/Startup/** linguist-vendored
+*.ld linguist-vendored
