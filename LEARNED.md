@@ -26,6 +26,9 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - A function that takes a plain `int` changes only its own copy; to change the caller's variable, return the new value and assign it (`x = step(x)`) or pass its address (`step(&x)`).
 - A function that returns a value needs a `return` on every path, including the last line; without it GCC stops with `-Werror=return-type`.
 - `uint16_t` only holds 0..65 535: a millisecond time stored in it wraps after 65 s. Times are `uint32_t`.
+- `int main(void)`: the `void` in the brackets means "no parameters"; the `int` in front is the return type, so `main` ends with `return 0;`.
+- Integer division happens left to right: `i / 3 * 100` is 0 for i = 1 or 2. Multiply first: `i * 100 / 3`.
+- Valid indexes are `0 .. count - 1`, so a wrap-around check is `if (index >= count)`, not `>`.
 
 ## Pointers, arrays and structs
 
@@ -36,6 +39,8 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - `(uint32_t)array + i` adds `i` bytes, because the cast turns the address into a plain number first. `(uint32_t)(array + i)` moves `i` elements.
 - An array name is already the address of its first element: pass `batteryCurve`, not `&batteryCurve`. Struct array fields: pick the element first, then the field (`table[i].mv`).
 - A search that finds nothing must return -1, not 0: 0 is a real index, so a typo would quietly drive the first motor.
+- An array passed to a function becomes a pointer: `sizeof(a)` inside the function is the pointer size, not the array size. Pass the count from the caller, where `sizeof(arr) / sizeof(arr[0])` still works.
+- In a "find the largest" loop, start from the first element, never from 0, or an all-negative array returns 0.
 
 ## Multi-file code and libraries
 
@@ -76,6 +81,8 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - Toggle on a button: flip the flag first (`isRefMode = !isRefMode`), then act on the new value. And always test the very first press after power-up.
 - A debounce gate must reset its timer on every raw change (`lastRawChangeMs = nowMs`); without that line every bounce is trusted and one press gives two SHORTs.
 - Never test a time with `==` (`now - start == 800`): the loop can step over that exact millisecond. Use `>=` plus a "sent already" phase so it fires once.
+- One variable, one job: the debounce timestamp (`lastRawChangeMs`) and the press start (`pressStartMs`) must be separate, or the release overwrites the press time.
+- A long press must fire while the button is still held (check the time in the "still down" branch), not when it is released.
 
 ## State machines and control logic
 
@@ -132,6 +139,14 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - Arduino → HAL: `digitalRead(pin) == LOW` → `HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_RESET`; `HIGH/LOW` → `GPIO_PIN_SET/RESET`; `millis()` → `HAL_GetTick()`. Untick "Generate demonstration code" in CubeMX or its demo button code fights yours.
 - `git diff --no-index a b` compares any two files on disk; no output means identical.
 
+## Debugging
+
+- A debugger stops the program before a chosen line (breakpoint) and shows every variable; no `printf` or re-upload needed. `print x`, `print *ptr` (whole struct), `next` (one line), `step` (into a function), `finish` (run to the end of this function), `continue` (to the next breakpoint).
+- `break file.c:42 if t == 500` stops only when the condition is true. It sets a rule for later, it does not change `t`. And it is `==`: with `=` GDB assigns 500 to `t` every time and the loop never ends.
+- From symptom to line: which variable is wrong → who writes it → stop right before that write → print, next, print. A line that should change a value but leaves it the same is the bug.
+- Read every compiler warning: "statement with no effect" pointed at `x == 0;` before the program even ran.
+- Big projects aren't traced line by line: write the rule a variable must obey (`0 <= speedIndex < count`) and check that, and test each small module on its own.
+
 ## Hardware
 
 - A bigger capacitor in an RC filter means less ripple but a slower response (τ = R × C).
@@ -141,3 +156,7 @@ Every line here comes from a bug I wrote or a mistake I made, grouped by topic. 
 - Give each output pin one function that writes it (`showGreen()`); writing the same pin from two places (a handler and `loop()`) makes them fight. On the ESP32 don't mix `digitalWrite` and `analogWrite` on one pin.
 - A crystal sets the frequency by its cut, not by the voltage; its two load capacitors (a few pF, to GND, right next to the chip) let it start and trim it to the exact value: C = 2 × (CL − Cstray). They are not decoupling caps (100 nF on power pins).
 - A module (metal can) already contains the crystal and flash; only a bare chip needs a crystal block on the PCB.
+- A reset pin (EN / NRST) is active low: LOW = chip held still, HIGH = it starts from the beginning. Every MCU uses the same outside circuit: pull-up R, cap C to GND, button to GND. τ = R × C sets how slowly it rises.
+- Convert prefixes before multiplying: 10 kΩ × 1 µF = 10^4 × 10^-6 = 10^-2 s = 10 ms.
+- Battery power can rise slowly; if EN goes HIGH before the supply is stable the chip can start wrong or hang. A supervisor chip holds EN LOW until the supply is high enough.
+- Block diagram = what talks to what; layout = where parts sit; only the schematic shows how parts are wired.
