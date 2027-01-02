@@ -8,3 +8,7 @@ fp-info-cache
 ~*.lck
 # STM32CubeIDE build output
 Debug/
+# PC test builds (gcc / OnlineGDB downloads)
+*.exe
+*.o
+a.out

@@ -25,6 +25,7 @@ One line per day. The full notes for each day are in [JOURNAL.md](JOURNAL.md).
 
 | Day | Topic | Sketches |
 |---|---|---|
+| 1 | Arduino UNO: first blink, breadboard wiring, 3-LED chaser with a for loop | [blink](day01/blink), [led-chaser](day01/led-chaser) |
 | 2 | Variables, for loops, Serial | [variables-kitt](day02/variables-kitt), [speed-up-celebrate](day02/speed-up-celebrate), [blink-counter-serial](day02/blink-counter-serial) |
 | 3 | Operators, Ohm's law, int vs float division | [operators-ohms-law](day03/operators-ohms-law) |
 | 4 | if/else, logic operators, analog input, buttons | [if-else-voltage-warning](day04/if-else-voltage-warning), [led-current-check](day04/led-current-check), [button-led](day04/button-led), [logic-leap-year](day04/logic-leap-year) |
@@ -63,7 +64,7 @@ One line per day. The full notes for each day are in [JOURNAL.md](JOURNAL.md).
 | 41 | 4-motor Serial bench + motor order test | [motor-bench](day41/motor-bench), [motor-order-test](day41/motor-order-test) |
 | 42 | Git CLI: commit, push, branches, .gitignore | help command added to [motor-order-test](day41/motor-order-test) |
 | 43 | First STM32 project (Nucleo-F446RE): CubeMX + CubeIDE, non-blocking blink with HAL (built, not yet run on a board) | [nucleo-blink](day43/nucleo-blink) |
-| 44 | One pure-C button module (short/long press + debounce) unit-tested with fake time, then used unchanged on ESP32 and STM32 (rewritten myself after reading an AI version) | [is-prime](day44/is-prime), [button-events-test](day44/button-events-test), [led-picker](day44/led-picker), [nucleo-button](day44/nucleo-button) |
+| 44 | One pure-C button module (short/long press + debounce) unit-tested with fake time, then used unchanged on ESP32 and STM32 (rewritten myself after reading an AI version) | [button-events-test](day44/button-events-test), [led-picker](day44/led-picker), [nucleo-button](day44/nucleo-button) |
 | 45 | Pure-C drill `findMax`, the button module rewritten from a blank function body and tested on my laptop, and first real debugging with GDB (breakpoints, conditional breakpoints, stepping, call stack) | [find-max](day45/find-max), [pc-button-test](day45/pc-button-test) |
 
 ## Side projects
