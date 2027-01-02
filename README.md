@@ -61,10 +61,10 @@ One line per day. The full notes for each day are in [JOURNAL.md](JOURNAL.md).
 | 38 | Reset reasons, motor PWM, supply-sag logger | [reset-reason](day38/reset-reason), [motor-speed](day38/motor-speed), [sag-logger](day38/sag-logger) |
 | 39 | LiPo % lookup table + battery guard state machine | [battery-meter](day39/battery-meter), [battery-guard](day39/battery-guard) |
 | 40 | Project: phone throttle with ARM/STOP, ramp, battery guard (parts with AI help) | [web-throttle](day40/web-throttle), [web-motor-guard](day40/web-motor-guard), [motor-block (KiCad)](hardware/motor-block) |
-| 41 | 4-motor Serial bench + motor order test | [motor-bench](day41/motor-bench), [motor-order-test](day41/motor-order-test) |
-| 42 | Git CLI: commit, push, branches, .gitignore | help command added to [motor-order-test](day41/motor-order-test) |
-| 43 | First STM32 project (Nucleo-F446RE): CubeMX + CubeIDE, non-blocking blink with HAL (built, not yet run on a board) | [nucleo-blink](day43/nucleo-blink) |
-| 44 | One pure-C button module (short/long press + debounce) unit-tested with fake time, then used unchanged on ESP32 and STM32 (rewritten myself after reading an AI version) | [button-events-test](day44/button-events-test), [led-picker](day44/led-picker), [nucleo-button](day44/nucleo-button) |
+| 41 | 4-motor Serial bench + motor order test | [motor-bench](day41/motor-bench), [motor-order-test](day41/motor-order-test), [count-digits](day41/count-digits) |
+| 42 | Git CLI: commit, push, branches, .gitignore | help command added to [motor-order-test](day41/motor-order-test), [sum-digits](day42/sum-digits) |
+| 43 | First STM32 project (Nucleo-F446RE): CubeMX + CubeIDE, non-blocking blink with HAL (built, not yet run on a board) | [nucleo-blink](day43/nucleo-blink), [reverse-number](day43/reverse-number) |
+| 44 | One pure-C button module (short/long press + debounce) unit-tested with fake time, then used unchanged on ESP32 and STM32 (rewritten myself after reading an AI version) | [button-events-test](day44/button-events-test), [led-picker](day44/led-picker), [nucleo-button](day44/nucleo-button), [is-prime](day44/is-prime) |
 | 45 | Pure-C drill `findMax`, the button module rewritten from a blank function body and tested on my laptop, and first real debugging with GDB (breakpoints, conditional breakpoints, stepping, call stack) | [find-max](day45/find-max), [pc-button-test](day45/pc-button-test) |
 
 ## Side projects
